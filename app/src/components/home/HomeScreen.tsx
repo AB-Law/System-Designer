@@ -14,6 +14,7 @@ import { HomeShares } from "./HomeShares";
 import { useReveal } from "./motionHooks";
 import { ProblemCard } from "./ProblemCard";
 import type { Problem } from "../../types";
+import { HomeIncidents } from "./HomeIncidents";
 
 // The hero runs the simulator, which the canvas already ships as its own chunk, so it loads after the first paint instead of with it.
 const HomeHero = lazy(() => import("./HomeHero").then((m) => ({ default: m.HomeHero })));
@@ -176,16 +177,7 @@ export function HomeScreen() {
           </section>
         )}
 
-        <section className="dh-resume dh-incident" data-rv aria-label="Incidents">
-          <div className="dh-resume-text">
-            <span className="dh-label">Incident</span>
-            <h2>The quake in US East</h2>
-            <p>The region holding your database is gone. Get orders flowing again, then design it so the next one barely matters.</p>
-          </div>
-          <button type="button" className="btn primary lg" onClick={() => setView("incident")}>
-            Play
-          </button>
-        </section>
+        <HomeIncidents />
 
         <section className="dh-problems" aria-labelledby="dh-problems-h">
           <div className="dh-bar-row">

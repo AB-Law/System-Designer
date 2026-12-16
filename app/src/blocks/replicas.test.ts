@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
+import type { Cfg } from "../types";
 import { BLOCK_MAP, blockCost, clampCfg, defaultCfg, modelOf } from ".";
 
 const db = BLOCK_MAP.database;
-const one = { ...defaultCfg(db), readReplicas: 0 };
+const one: Cfg = { ...defaultCfg(db), readReplicas: 0 };
 
 describe("database read replicas", () => {
   it("can be 0, which is one node that is billed once", () => {

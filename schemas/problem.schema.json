@@ -343,7 +343,8 @@
         "mode": {
           "enum": [
             "down",
-            "slow"
+            "slow",
+            "flush"
           ],
           "title": "Mode",
           "type": "string"

@@ -1,12 +1,10 @@
 // "The quake in US East", as data: the company, the design the player inherits, and what they can read while it burns.
 // Lantern Tickets is invented. The design is ordinary on purpose: a copy of the data in Europe, and not much else.
-import { BLOCK_MAP, defaultCfg } from "../blocks";
-import { SURVIVES_ZONE, autoIntent, autosize } from "../sim/sizing";
-import type { Cfg, Design, DesignNode, Problem } from "../types";
+import { SURVIVES_ZONE } from "../sim/sizing";
+import type { Design, Problem } from "../types";
+import { link, node, sized } from "./kit";
 
 export const QUAKE_ID = "incident_quake";
-/** Problems that exist only for an incident: the canvas can open them, the problem lists leave them out. */
-export const isIncidentProblem = (id: string): boolean => id.startsWith("incident_");
 
 export const MANUAL = "Manual";
 export const AUTOMATIC = "Automatic";
@@ -62,19 +60,10 @@ export const QUAKE_PROBLEM: Problem = {
   rubric: ["Servers and data exist in a second region, and moving to them needs as few human steps as possible."],
 };
 
-const node = (id: string, blockId: string, over: Cfg = {}, capabilities?: string[]): DesignNode => ({
-  id,
-  blockId,
-  cfg: { ...defaultCfg(BLOCK_MAP[blockId]), ...autoIntent(blockId), ...over },
-  responsibilities: [],
-  capabilities,
-});
-
 /** What the player inherits. */
 export function startingDesign(): Design {
   const zone = { survives: SURVIVES_ZONE };
-  const link = (source: string, target: string) => ({ id: `e-${source}-${target}`, source, target, kind: "sync" as const });
-  return autosize(
+  return sized(
     {
       nodes: [
         node("user-q", "user", { users: QUAKE_PROBLEM.traffic.users, reqPerUser: QUAKE_PROBLEM.traffic.reqPerUser }),
@@ -92,14 +81,6 @@ export function startingDesign(): Design {
     QUAKE_PROBLEM,
   );
 }
-
-/** Where the canvas puts the inherited blocks. */
-export const POSITIONS: Record<string, { x: number; y: number }> = {
-  "user-q": { x: 60, y: 200 },
-  "lb-q": { x: 270, y: 200 },
-  "server-q": { x: 480, y: 200 },
-  "db-q": { x: 690, y: 200 },
-};
 
 /** Figures the story is told in. */
 export const STORY = {

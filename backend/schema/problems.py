@@ -83,7 +83,7 @@ class Capability(BaseModel):
 
 class Failure(BaseModel):
     target: dict[str, Any]
-    mode: Literal["down", "slow"]
+    mode: Literal["down", "slow", "flush"]
     factor: float | None = None
 
 

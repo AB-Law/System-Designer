@@ -1,45 +1,55 @@
 import { useMemo, useState } from "react";
 import { money } from "../blocks";
 import { useStore } from "../store";
-import { evidence } from "./evidence";
-import { ACTIONS, act, blocked, facts, report, start, type ActionId, type Facts, type State } from "./machine";
-import { QUAKE_PROBLEM, STORY, startingDesign } from "./quake";
-import { pastRuns, redesign, saveRun, type PastRun } from "./saved";
+import { incidentBySlug } from "./index";
+import { INCIDENT_CARDS } from "./list";
+import { act, blocked, count, minutesOf, report, start } from "./machine";
+import { pastRuns, saveRun, type PastRun } from "./runs";
+import { redesign } from "./saved";
+import type { Facts, Incident, State } from "./types";
 import "./incident.css";
 
-const count = (n: number) => Math.round(n).toLocaleString("en-US");
+type Any = Incident<Facts, object>;
+
+export function IncidentScreen() {
+  const slug = useStore((s) => s.incident);
+  // keyed, so moving to another incident starts it fresh
+  return <Play key={slug} incident={incidentBySlug(slug)} />;
+}
 
 /** One incident from start to post-mortem, on the inherited design or on the player's redesign of it. */
-export function IncidentScreen() {
+function Play({ incident }: { incident: Any }) {
   const redesignIncident = useStore((s) => s.redesignIncident);
   const setView = useStore((s) => s.setView);
-  const mine = useMemo(redesign, []);
+  const mine = useMemo(() => redesign(incident.problem.id, incident.startingDesign()), [incident]);
   const [useMine, setUseMine] = useState(!!mine);
   const [run, setRun] = useState<{ f: Facts; s: State; redesigned: boolean } | null>(null);
-  const [history, setHistory] = useState<PastRun[]>(pastRuns);
+  const [history, setHistory] = useState<PastRun[]>(() => pastRuns(incident.slug));
+  const title = INCIDENT_CARDS.find((c) => c.slug === incident.slug)!.title;
 
   const begin = () => {
     const redesigned = useMine && !!mine;
-    const f = facts(redesigned ? mine : startingDesign(), QUAKE_PROBLEM);
-    setRun({ f, s: start(f), redesigned });
+    const f = incident.facts(redesigned ? mine : incident.startingDesign());
+    setRun({ f, s: start(incident, f), redesigned });
     window.scrollTo(0, 0);
   };
-  const take = (id: ActionId) => {
+  const take = (id: string) => {
     if (!run) return;
-    const s = act(run.s, id, run.f);
+    const s = act(incident, run.s, id, run.f);
     setRun({ ...run, s });
     if (s.closed && !run.s.closed) {
-      const r = report(s, run.f);
+      const r = report(incident, s, run.f);
       setHistory(
-        saveRun({
+        saveRun(incident.slug, {
           at: Date.now(),
           redesigned: run.redesigned,
           minutesDown: r.minutesDown,
-          lostOrders: r.lostOrders,
+          lost: r.lost,
           grade: r.grade,
           monthlyCost: run.f.monthlyCost,
         }),
       );
+      window.scrollTo(0, 0);
     }
   };
 
@@ -50,9 +60,39 @@ export function IncidentScreen() {
           ‹ Problems
         </button>
         {!run ? (
-          <Briefing hasMine={!!mine} useMine={useMine} setUseMine={setUseMine} begin={begin} redesign={() => void redesignIncident()} />
+          <>
+            <h1>{title}</h1>
+            <p>{incident.briefing.intro}</p>
+            <ul className="bul">
+              {incident.briefing.bullets.map((b) => (
+                <li key={b}>{b}</li>
+              ))}
+            </ul>
+            <p className="muted">
+              Every action costs simulated minutes, and every minute it stays broken costs money. Read before you act.
+            </p>
+            {mine && (
+              <div className="inc-choice" role="radiogroup" aria-label="Which design">
+                <label>
+                  <input type="radio" checked={useMine} onChange={() => setUseMine(true)} /> Your redesign
+                </label>
+                <label>
+                  <input type="radio" checked={!useMine} onChange={() => setUseMine(false)} /> The design you inherited
+                </label>
+              </div>
+            )}
+            <div className="inc-actions-row">
+              <button type="button" className="btn primary lg" onClick={begin}>
+                Start the incident
+              </button>
+              <button type="button" className="btn lg" onClick={() => void redesignIncident()}>
+                {incident.briefing.lookAt}
+              </button>
+            </div>
+          </>
         ) : run.s.closed ? (
           <PostMortem
+            incident={incident}
             f={run.f}
             s={run.s}
             history={history}
@@ -63,46 +103,10 @@ export function IncidentScreen() {
             }}
           />
         ) : (
-          <Live f={run.f} s={run.s} take={take} />
+          <Live incident={incident} f={run.f} s={run.s} take={take} />
         )}
       </div>
     </div>
-  );
-}
-
-function Briefing(p: { hasMine: boolean; useMine: boolean; setUseMine: (v: boolean) => void; begin: () => void; redesign: () => void }) {
-  return (
-    <>
-      <h1>The quake in US East</h1>
-      <p>
-        You have just joined Lantern Tickets, which sells event tickets to buyers in the US and Europe: about {STORY.ordersPerSec} orders a
-        second. You inherit a system somebody else built. You are on call.
-      </p>
-      <ul className="bul">
-        <li>A load balancer, servers and the database, all in US East.</li>
-        <li>A copy of the database in Europe, fed a little behind the primary.</li>
-        <li>A backup every night.</li>
-      </ul>
-      <p className="muted">Every action costs simulated minutes, and every minute without orders costs money. Read before you act.</p>
-      {p.hasMine && (
-        <div className="inc-choice" role="radiogroup" aria-label="Which design">
-          <label>
-            <input type="radio" checked={p.useMine} onChange={() => p.setUseMine(true)} /> Your redesign
-          </label>
-          <label>
-            <input type="radio" checked={!p.useMine} onChange={() => p.setUseMine(false)} /> The design you inherited
-          </label>
-        </div>
-      )}
-      <div className="inc-actions-row">
-        <button type="button" className="btn primary lg" onClick={p.begin}>
-          Start the incident
-        </button>
-        <button type="button" className="btn lg" onClick={p.redesign}>
-          Look at the design
-        </button>
-      </div>
-    </>
   );
 }
 
@@ -115,39 +119,23 @@ function Status({ label, value, ok }: { label: string; value: string; ok: boolea
   );
 }
 
-function Live({ f, s, take }: { f: Facts; s: State; take: (id: ActionId) => void }) {
-  const panels = evidence(f, s);
+function Live({ incident, f, s, take }: { incident: Any; f: Facts; s: State; take: (id: string) => void }) {
+  const panels = incident.evidence(f, s);
   const [open, setOpen] = useState(panels[0].id);
   const panel = panels.find((x) => x.id === open)!;
   const up = s.restoredAt !== undefined;
-  const lostDollars = (s.restoredAt ?? s.minute) * 60 * STORY.ordersPerSec * STORY.dollarsPerOrder;
+  const cost = (s.restoredAt ?? s.minute) * incident.money.perMinuteDown;
 
   return (
     <>
       <h1>
-        T+{s.minute} min <span className={"inc-pill " + (up ? "ok" : "bad")}>{up ? "Orders working" : "Orders failing"}</span>
+        T+{s.minute} min <span className={"inc-pill " + (up ? "ok" : "bad")}>{up ? "Working again" : "Still broken"}</span>
       </h1>
       <div className="inc-stats">
-        <Status
-          label="Database"
-          value={
-            s.data === "none"
-              ? "No primary"
-              : s.data === "restored"
-                ? "Restored from backup"
-                : s.data === "promoted"
-                  ? "Europe is primary"
-                  : "Healthy"
-          }
-          ok={s.data !== "none"}
-        />
-        <Status
-          label="Europe servers"
-          value={s.servers === "none" ? "None" : s.servers === "partial" ? "Not enough" : "Ready"}
-          ok={s.servers === "full"}
-        />
-        <Status label="Buyers" value={s.routed ? "Sent to Europe" : "Still sent to US East"} ok={s.routed} />
-        <Status label="Sales lost" value={money(lostDollars)} ok={lostDollars === 0} />
+        {incident.stats(s, f).map((x) => (
+          <Status key={x.label} {...x} />
+        ))}
+        <Status label="Cost of the outage" value={money(cost)} ok={cost === 0} />
       </div>
 
       <div className="inc-cols">
@@ -172,12 +160,13 @@ function Live({ f, s, take }: { f: Facts; s: State; take: (id: ActionId) => void
         </section>
         <section aria-label="What you can do">
           <h2>Act</h2>
-          {ACTIONS.map((a) => {
-            const why = blocked(a.id, s, f);
+          {incident.actions.map((a) => {
+            const why = blocked(incident, a.id, s, f);
+            const minutes = minutesOf(a, f);
             return (
               <button key={a.id} type="button" className="inc-action" disabled={!!why} onClick={() => take(a.id)}>
                 <b>{a.label}</b>
-                <em>{a.minutes ? `${a.minutes} min` : ""}</em>
+                <em>{minutes ? `${minutes} min` : ""}</em>
                 <small>{why ?? a.detail}</small>
               </button>
             );
@@ -189,19 +178,21 @@ function Live({ f, s, take }: { f: Facts; s: State; take: (id: ActionId) => void
 }
 
 function PostMortem({
+  incident,
   f,
   s,
   history,
   redesign,
   again,
 }: {
+  incident: Any;
   f: Facts;
   s: State;
   history: PastRun[];
   redesign: () => void;
   again: () => void;
 }) {
-  const r = report(s, f);
+  const r = report(incident, s, f);
   const before = history[history.length - 2];
   return (
     <>
@@ -209,9 +200,9 @@ function PostMortem({
         Post-mortem <span className={"inc-pill " + (r.grade === "A" || r.grade === "B" ? "ok" : "bad")}>Grade {r.grade}</span>
       </h1>
       <div className="inc-stats">
-        <Status label="Orders down for" value={`${r.minutesDown} min`} ok={r.minutesDown <= 5} />
-        <Status label="Orders lost for good" value={count(r.lostOrders)} ok={r.lostOrders === 0} />
-        <Status label="Cost of the incident" value={money(r.dollars)} ok={r.dollars < 100000} />
+        <Status label="Broken for" value={`${r.minutesDown} min`} ok={r.minutesDown <= 5} />
+        {incident.lostLabel && <Status label={incident.lostLabel} value={count(r.lost)} ok={r.lost === 0} />}
+        <Status label="Cost of the incident" value={money(r.dollars)} ok={r.dollars === 0} />
         <Status
           label="Monthly infrastructure"
           value={`${money(f.monthlyCost)}${f.budget ? ` of ${money(f.budget)}` : ""}`}
@@ -220,7 +211,7 @@ function PostMortem({
       </div>
       <p>
         With this design, the quickest road back takes <b>{r.bestMinutes} minutes</b>. You took {r.minutesDown}.
-        {before && ` Last run: ${before.minutesDown} minutes down and ${count(before.lostOrders)} orders lost.`}
+        {before && ` Last run: ${before.minutesDown} minutes.`}
       </p>
 
       {r.mistakes.length > 0 && (
@@ -235,7 +226,7 @@ function PostMortem({
       )}
       <h2>What the design forced</h2>
       {r.findings.length === 0 ? (
-        <p>Nothing: the design handled the loss of a region by itself.</p>
+        <p>Nothing: the design handled it by itself.</p>
       ) : (
         <ul className="inc-findings">
           {r.findings.map((x) => (
@@ -245,6 +236,16 @@ function PostMortem({
             </li>
           ))}
         </ul>
+      )}
+      {r.tradeoffs.length > 0 && (
+        <>
+          <h2>What the protection costs you</h2>
+          <ul className="bul">
+            {r.tradeoffs.map((t) => (
+              <li key={t}>{t}</li>
+            ))}
+          </ul>
+        </>
       )}
       <h2>Timeline</h2>
       <ol className="inc-log">

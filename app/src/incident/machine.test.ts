@@ -3,13 +3,14 @@ import { autoIntent, autosize } from "../sim/sizing";
 import { SYNC } from "../sim/regions";
 import { analyze } from "../sim/analyze";
 import type { Cfg, Design } from "../types";
-import { ACTIONS, act, bestPlan, blocked, facts, report, start, type ActionId } from "./machine";
+import { act, bestPlan, blocked, report, start } from "./machine";
 import { AUTOMATIC, QUAKE_PROBLEM, startingDesign } from "./quake";
+import { quake } from "./quakeStory";
 
-const run = (design: Design, ids: ActionId[]) => {
-  const f = facts(design, QUAKE_PROBLEM);
-  const state = ids.reduce((s, id) => act(s, id, f), start(f));
-  return { f, state, report: report(state, f) };
+const run = (design: Design, ids: string[]) => {
+  const f = quake.facts(design);
+  const state = ids.reduce((s, id) => act(quake, s, id, f), start(quake, f));
+  return { f, state, report: report(quake, state, f) };
 };
 
 /** The starting design with a standby region, the way a good redesign looks. */
@@ -32,19 +33,19 @@ function ready(db: Cfg = {}): Design {
 }
 
 describe("the quake, with the inherited design", () => {
-  const good: ActionId[] = ["status", "promote", "fence", "servers", "repoint", "close"];
+  const good: string[] = ["status", "promote", "fence", "servers", "repoint", "close"];
 
   it("can be recovered in about an hour, losing the newest orders", () => {
     const r = run(startingDesign(), good);
     expect(r.state.closed).toBe(true);
     expect(r.report.minutesDown).toBe(65);
-    expect(r.report.lostOrders).toBe(4000);
+    expect(r.report.lost).toBe(4000);
     expect(r.report.mistakes).toEqual([]);
     expect(r.report.findings.length).toBeGreaterThanOrEqual(3);
   });
 
   it("gets most lost orders back by replaying payment records", () => {
-    expect(run(startingDesign(), [...good.slice(0, -1), "reconcile", "close"]).report.lostOrders).toBe(400);
+    expect(run(startingDesign(), [...good.slice(0, -1), "reconcile", "close"]).report.lost).toBe(400);
   });
 
   it("punishes moving buyers before Europe can serve them", () => {
@@ -58,26 +59,26 @@ describe("the quake, with the inherited design", () => {
 
   it("loses hours of orders when a backup overwrites the good copy", () => {
     const r = run(startingDesign(), ["promote", "restore"]);
-    expect(r.state.lostOrders).toBeGreaterThan(1_000_000);
+    expect(r.state.lost).toBeGreaterThan(1_000_000);
     expect(r.state.mistakes).toHaveLength(1);
   });
 
   it("loses no orders but hours when you wait", () => {
     const r = run(startingDesign(), ["wait", "close"]);
-    expect(r.report.lostOrders).toBe(0);
+    expect(r.report.lost).toBe(0);
     expect(r.report.minutesDown).toBe(360);
     expect(r.report.grade).toBe("D");
   });
 
   it("will not close while orders are failing", () => {
-    const f = facts(startingDesign(), QUAKE_PROBLEM);
-    expect(blocked("close", start(f), f)).toBeDefined();
+    const f = quake.facts(startingDesign());
+    expect(blocked(quake, "close", start(quake, f), f)).toBeDefined();
   });
 
   it("knows its own quickest way back", () => {
-    const f = facts(startingDesign(), QUAKE_PROBLEM);
-    expect(bestPlan(f)).toEqual(["promote", "fence", "servers", "repoint"]);
-    expect(ACTIONS.map((a) => a.id)).toEqual(expect.arrayContaining(bestPlan(f)));
+    const f = quake.facts(startingDesign());
+    expect(bestPlan(quake, f)).toEqual(["promote", "fence", "servers", "repoint"]);
+    expect(quake.actions.map((a) => a.id)).toEqual(expect.arrayContaining(bestPlan(quake, f)));
   });
 });
 
@@ -86,14 +87,20 @@ describe("the quake, after a redesign", () => {
     const r = run(ready({ failover: AUTOMATIC }), ["close"]);
     expect(r.f.euCapacity).toBe(true);
     expect(r.report.minutesDown).toBeLessThanOrEqual(5);
-    expect(r.report.lostOrders).toBe(4000);
+    expect(r.report.lost).toBe(4000);
   });
 
   it("loses nothing when replication is synchronous", () => {
     const r = run(ready({ failover: AUTOMATIC, replication: SYNC }), ["close"]);
-    expect(r.report.lostOrders).toBe(0);
+    expect(r.report.lost).toBe(0);
     expect(r.report.grade).toBe("A");
     expect(r.report.findings).toEqual([]);
+    expect(r.report.tradeoffs[0]).toContain("85 ms");
+  });
+
+  it("makes every order slower when replication is synchronous", () => {
+    const orders = (replication: string) => analyze(ready({ replication }), QUAKE_PROBLEM).scenarios[0].latencyMs;
+    expect(orders(SYNC) - orders("Asynchronous")).toBeGreaterThanOrEqual(80);
   });
 
   it("can be built within the budget, and passes on the canvas", () => {
