@@ -201,3 +201,6 @@ export function unmetGuarantees(design: Design, nodeId: string, caps: Capability
   }
   return out;
 }
+
+/** The block's counts are worked out from its traffic (see sizing.ts), not typed by the player. */
+export const isAuto = (cfg: Record<string, unknown>): boolean => cfg.sizing === "auto";

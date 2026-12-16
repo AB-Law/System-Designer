@@ -22,6 +22,8 @@ const RoadmapScreen = named(() => import("./components/roadmap/RoadmapScreen"), 
 const PrimerPanel = named(() => import("./components/roadmap/PrimerPanel"), "PrimerPanel");
 const CelebrateCard = named(() => import("./components/roadmap/CelebrateCard"), "CelebrateCard");
 const LearnScreen = named(() => import("./components/learn/LearnScreen"), "LearnScreen");
+const IncidentScreen = named(() => import("./incident/IncidentScreen"), "IncidentScreen");
+const IncidentBar = named(() => import("./incident/IncidentBar"), "IncidentBar");
 const SharedView = named(() => import("./components/share/SharedView"), "SharedView");
 const ShareModal = named(() => import("./components/modals/ShareModal"), "ShareModal");
 const CompareModal = named(() => import("./components/modals/CompareModal"), "CompareModal");
@@ -62,6 +64,7 @@ export function App() {
         roadmap: "Learning roadmap",
         shared: "Shared design",
         canvas: "System design simulator",
+        incident: "Incident",
       }[view] ?? "");
   useEffect(() => {
     document.title = heading ? `${heading} | Design Canvas` : "Design Canvas";
@@ -131,6 +134,8 @@ export function App() {
           <SharedView />
         ) : view === "learn" ? (
           <LearnScreen />
+        ) : view === "incident" ? (
+          <IncidentScreen />
         ) : view === "roadmap" ? (
           <RoadmapScreen />
         ) : (
@@ -144,6 +149,7 @@ export function App() {
             <RightPanel />
           </div>
         )}
+        {view === "canvas" && <IncidentBar />}
         {view === "canvas" && celebrate && <CelebrateCard />}
         {primerOpen && <PrimerPanel />}
         {runOpen && <RunModal />}

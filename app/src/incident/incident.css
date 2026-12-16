@@ -1,0 +1,190 @@
+.inc {
+  flex: 1;
+  overflow: auto;
+  min-height: 0;
+}
+.inc-in {
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 20px 16px 60px;
+}
+.inc h1 {
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: 2.2rem;
+  margin: 12px 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+.inc h2 {
+  font-size: 0.95rem;
+  margin: 20px 0 8px;
+}
+.inc-pill {
+  font-family: var(--body);
+  font-size: 0.8rem;
+  border-radius: 99px;
+  padding: 4px 12px;
+  border: 1px solid currentColor;
+}
+.inc-pill.ok {
+  color: var(--good);
+}
+.inc-pill.bad {
+  color: var(--bad);
+}
+.inc-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 8px;
+}
+.inc-stat {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--good);
+  border-radius: 8px;
+  padding: 8px 12px;
+  display: flex;
+  flex-direction: column;
+}
+.inc-stat.bad {
+  border-left-color: var(--bad);
+}
+.inc-stat span {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+.inc-cols {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 24px;
+}
+.inc-cols > section {
+  min-width: 0;
+}
+.inc-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.inc-tabs button {
+  background: var(--panel);
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 6px 10px;
+  cursor: pointer;
+}
+.inc-tabs button[aria-pressed="true"] {
+  color: var(--text);
+  border-color: var(--gold);
+}
+.inc-evidence {
+  font-family: var(--code);
+  font-size: 0.78rem;
+  white-space: pre-wrap;
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 12px;
+  margin: 8px 0 0;
+  min-height: 7.5em;
+}
+.inc-action {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  width: 100%;
+  text-align: left;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 12px;
+  margin-bottom: 6px;
+  cursor: pointer;
+}
+.inc-action:hover:not(:disabled) {
+  border-color: var(--gold);
+}
+.inc-action:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.inc-action em {
+  color: var(--gold);
+  font-style: normal;
+  font-size: 0.8rem;
+}
+.inc-action small {
+  grid-column: 1 / -1;
+  color: var(--muted);
+}
+.inc-log {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.inc-log li {
+  border-left: 2px solid var(--line);
+  padding: 4px 10px;
+}
+.inc-log li.good {
+  border-left-color: var(--good);
+}
+.inc-log li.bad {
+  border-left-color: var(--bad);
+}
+.inc-log span {
+  color: var(--muted);
+  display: inline-block;
+  min-width: 3.5em;
+  font-size: 0.8rem;
+}
+.inc-findings {
+  list-style: none;
+  padding: 0;
+}
+.inc-findings li {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin-bottom: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.inc-findings span {
+  color: var(--muted);
+}
+.inc-choice,
+.inc-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 16px;
+}
+.inc-bar {
+  position: fixed;
+  left: 50%;
+  bottom: 70px;
+  transform: translateX(-50%);
+  z-index: 30;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  white-space: nowrap;
+  background: var(--panel-2);
+  border: 1px solid var(--gold-lo);
+  border-radius: 99px;
+  padding: 6px 8px 6px 16px;
+}
+
+/* on a phone the actions come first, so acting does not mean scrolling past the whole timeline */
+@media (max-width: 700px) {
+  .inc-cols > section:last-child {
+    order: -1;
+  }
+}

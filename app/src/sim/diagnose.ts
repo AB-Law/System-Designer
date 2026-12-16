@@ -2,6 +2,7 @@
 // Built from numbers the simulator already has; it does not re-run anything.
 import { BLOCK_MAP } from "../blocks";
 import { planQueries } from "./data";
+import { isAuto } from "./sizing";
 import type { Design, DesignNode, Finding, NodeResult, Problem, ScenarioResult } from "../types";
 
 export interface Diagnosis {
@@ -43,7 +44,9 @@ export function diagnoseNode(
           : "It stopped working in this scenario.",
       ],
       tries: [
-        "Run more than one copy (replicas or instances) so one failure is not the whole block.",
+        isAuto(cfg)
+          ? "Set Survives to a zone outage, so one failure is not the whole block."
+          : "Run more than one copy (replicas or instances) so one failure is not the whole block.",
         node.blockId === "database"
           ? "Keep a read replica that can take over."
           : "Put a Load Balancer in front so traffic can move to a healthy copy.",
@@ -141,6 +144,19 @@ export function diagnoseNode(
       break;
     default:
       d.tries.push("Add replicas or raise this block's capacity, and check what is calling it so often.");
+  }
+
+  if (isAuto(cfg)) {
+    // the player does not set counts here, so speak in the choices they do have
+    d.tries = [
+      cfg.size === "L"
+        ? "Split the work across more blocks, or cut the load before it gets here."
+        : 'Raise "Built for" so it can take more traffic.',
+      ...(BLOCK_MAP[node.blockId]?.sections.some((s) => s.id === "autoscale") && !cfg.autoscale
+        ? ["Turn on autoscale so it grows with traffic."]
+        : []),
+      ...d.tries.filter((t) => !/replica|capacity|shard|instances|copies/i.test(t)),
+    ];
   }
 
   for (const f of own.slice(0, 2)) if (!d.causes.includes(f.message)) d.causes.push(f.message);

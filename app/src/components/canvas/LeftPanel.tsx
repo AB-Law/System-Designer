@@ -1,3 +1,5 @@
+import { SIZED_FIELDS, isAuto } from "../../sim/sizing";
+import { SizingEditor } from "./SizingEditor";
 import { useState } from "react";
 import { BLOCKS, BLOCK_MAP, CATEGORIES, blockCost, defaultCfg, modelOf, money } from "../../blocks";
 import { useRun } from "../../hooks";
@@ -238,8 +240,12 @@ function Settings({ nodeId }: { nodeId: string }) {
 
         {problem?.capabilities?.length && HOST_BLOCKS.has(node.data.blockId) ? <Hosts nodeId={nodeId} /> : null}
 
+        <SizingEditor nodeId={nodeId} />
+
         {def.sections.map((sec) =>
-          sec.id === "datamodel" ? (
+          // a section whose every setting is worked out for the player has nothing to show
+          isAuto(node.data.cfg) && sec.fields.length > 0 && sec.fields.every((f) => SIZED_FIELDS.has(f.key)) ? null : sec.id ===
+            "datamodel" ? (
             problem?.dataModel ? (
               <DataModelEditor key={sec.id} nodeId={nodeId} />
             ) : null
@@ -255,7 +261,7 @@ function Settings({ nodeId }: { nodeId: string }) {
               toggle={() => setShut({ ...shut, [sec.id]: !(shut[sec.id] ?? !!sec.collapsed) })}
             >
               {sec.fields
-                .filter((f) => !f.hidden)
+                .filter((f) => !f.hidden && !(isAuto(node.data.cfg) && SIZED_FIELDS.has(f.key)))
                 .map((f) => (
                   <Field key={f.key} f={f} cfg={node.data.cfg} onChange={(v) => setCfg(nodeId, f.key, v)} />
                 ))}

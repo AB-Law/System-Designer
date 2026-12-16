@@ -155,8 +155,8 @@ const LIBRARY: Tour = {
     {
       id: "scale",
       title: "11. Give it more copies",
-      body: "Raise Replicas here so several servers share the load (or turn on Autoscale below it, so it grows with traffic). The badge turns green when it can keep up.",
-      target: '[data-field="replicas"]',
+      body: "Say how much traffic it is built for, so several servers share the load (or turn on Autoscale below it, so it grows with traffic). The badge turns green when it can keep up.",
+      target: '[data-field="size"], [data-field="replicas"]',
       done: (s) => !hot(s, "server"),
       skip: (s) => !hot(s, "server"),
     },
@@ -254,8 +254,8 @@ const BLOG: Tour = {
     {
       id: "scale",
       title: "6. Add copies",
-      body: "Select the Server and raise Replicas. Rule of thumb: the copies left after losing one must still cover the peak.",
-      target: '[data-field="replicas"]',
+      body: "Select the Server. Set Built for to Large, so the shared-post spike fits, and Survives to A zone outage, so a spare copy runs. Rule of thumb: what is left after losing one must still cover the peak.",
+      target: '[data-field="size"], [data-field="replicas"]',
       done: (s) => withOneLost(s) >= 1200,
     },
     {
@@ -358,7 +358,7 @@ const PORTFOLIO: Tour = {
     {
       id: "think-cost",
       title: "Watch the bill",
-      body: "Select the Server and look at its Autoscaling. A big Max replicas is billed even when unused: you pay for the headroom you reserve. Keep it near what the 950 a second needs.",
+      body: "Select the Server and look at its Sizing and the cost under it. Headroom you reserve is billed even when unused, so build for what the 950 a second needs.",
       target: nodeOf("server"),
       place: "below",
     },
@@ -438,15 +438,15 @@ const POLL: Tour = {
     {
       id: "db-capacity",
       title: "8. Give the database room",
-      body: "If the Database is red, raise its Capacity until it is not. Locking costs speed, so it needs more headroom than without it.",
-      target: '[data-field="capacity"]',
+      body: "If the Database is red, build it for more traffic until it is not. Locking costs speed, so it needs more headroom than without it.",
+      target: '[data-field="size"], [data-field="capacity"]',
       done: (s) => !!s.run && !hotAnywhere(s, "database"),
       skip: (s) => !!s.run && !hotAnywhere(s, "database"),
     },
     {
       id: "server-capacity",
       title: "9. Check the Server too",
-      body: "If the Server is red in the opening scenario, add Replicas. Votes should not queue before they reach the database.",
+      body: "If the Server is red in the opening scenario, build it for more traffic. Votes should not queue before they reach the database.",
       target: nodeOf("server"),
       done: (s) => !!s.run && !hotAnywhere(s, "server"),
       skip: (s) => !!s.run && !hotAnywhere(s, "server"),

@@ -1,9 +1,12 @@
+import { QUAKE_ID, QUAKE_PROBLEM } from "../incident/quake";
+import { startingSnapshot } from "../incident/saved";
+import { autoIntent, autosize, setsNumbers } from "../sim/sizing";
 import { create } from "zustand";
 import { applyEdgeChanges, applyNodeChanges } from "@xyflow/react";
 import { BLOCK_MAP, clampCfg, defaultCfg } from "../blocks";
 import { ApiError, backend, call, loadProblems, loadSubmissions, lsGet, lsSet, saveSubmission, setToken } from "../api";
 import { decodeShareHash, docToDesign, sanitizeDoc, toDoc } from "../cloud/doc";
-import { flushDesign, pullDesign, syncSubmissionsDown, syncUp } from "../cloud/sync";
+import { flushDesign, pullDesign, syncSubmissionsDown, syncUp, localDesign } from "../cloud/sync";
 import { addVersion, listVersions, removeVersion, renameVersion, sameAsNewest, type VersionKind } from "../cloud/versions";
 import { callModel, loadAiSettings, reviewDesign, saveAiSettings } from "../ai/review";
 import { buildChatMessages, describeChange, parseChanges, sanitizeChanges } from "../ai/chat";
@@ -41,7 +44,8 @@ function applyChanges(
       if (!def) continue;
       const id = nextId(ch.blockId);
       refToId.set(ch.ref, id);
-      const cfg = clampCfg(def, { ...defaultCfg(def), ...ch.settings });
+      const own = setsNumbers(ch.settings) ? {} : autoIntent(ch.blockId);
+      const cfg = clampCfg(def, { ...defaultCfg(def), ...own, ...ch.settings });
       const capabilities =
         ch.capabilities ??
         (problem?.capabilities?.length
@@ -65,7 +69,7 @@ function applyChanges(
           ...n,
           data: {
             ...n.data,
-            cfg: clampCfg(def, { ...n.data.cfg, ...ch.settings }),
+            cfg: clampCfg(def, { ...n.data.cfg, ...ch.settings, ...(setsNumbers(ch.settings) ? { sizing: "custom" } : {}) }),
             capabilities: ch.capabilities ?? n.data.capabilities,
           },
         };
@@ -93,8 +97,17 @@ let lastCfgEdit = { key: "", at: 0 };
 const CANVAS_HASH = /^#\/design\/problem\/([\w-]+)$/;
 export const canvasHash = (problemId: string): string => `#/design/problem/${problemId}`;
 export const ROADMAP_HASH = "#/design/roadmap";
+export const INCIDENT_HASH = "#/design/incident";
 const hashForView = (view: State["view"], problemId: string): string | null =>
-  view === "canvas" ? canvasHash(problemId) : view === "roadmap" ? ROADMAP_HASH : view === "home" ? DESIGN_HASH : null;
+  view === "canvas"
+    ? canvasHash(problemId)
+    : view === "roadmap"
+      ? ROADMAP_HASH
+      : view === "incident"
+        ? INCIDENT_HASH
+        : view === "home"
+          ? DESIGN_HASH
+          : null;
 /** Moves the address to match the screen. Setting the hash fires hashchange, which also switches the module when we come from another one. */
 function syncAddress(view: State["view"], problemId: string): void {
   const h = hashForView(view, problemId);
@@ -106,7 +119,19 @@ export const useStore = create<State>((set, get) => {
     const { nodes, edges, past } = get();
     set({ past: [...past.slice(-60), { nodes, edges }], future: [] });
   };
+  /** Auto-sized blocks follow the design: whatever changes, their numbers are worked out again. */
+  const resize = () => {
+    const { problems, problemId, nodes, edges } = get();
+    const problem = problems.find((p) => p.id === problemId);
+    if (!problem) return;
+    const design = toDesign(nodes, edges);
+    const sized = autosize(design, problem);
+    if (sized === design) return;
+    const cfgs = new Map(sized.nodes.map((n) => [n.id, n.cfg]));
+    set({ nodes: nodes.map((n) => (cfgs.get(n.id) === n.data.cfg ? n : { ...n, data: { ...n.data, cfg: cfgs.get(n.id)! } })) });
+  };
   const save = () => {
+    resize();
     const { problemId, nodes, edges } = get();
     if (problemId) persist(problemId, nodes, edges);
   };
@@ -179,7 +204,7 @@ export const useStore = create<State>((set, get) => {
       try {
         const problems = await loadProblems();
         validateRoadmap(problems);
-        set({ problems });
+        set({ problems: [...problems, QUAKE_PROBLEM] });
         if (backend.online) {
           // cookie session (or a one-shot legacy bearer) — 401 means guest
           try {
@@ -195,7 +220,8 @@ export const useStore = create<State>((set, get) => {
         // with no Hub there is nothing to choose between, so the empty address is Design (a guest on the landing page keeps it)
         if (!location.hash && !hubOn()) history.replaceState(null, "", location.pathname + location.search + DESIGN_HASH);
         const last = lsGet<string>("dc:last", "");
-        const id = problems.find((p) => p.id === last)?.id ?? problems.find((p) => p.id === "ad_serving")?.id ?? problems[0]?.id ?? "";
+        const id =
+          get().problems.find((p) => p.id === last)?.id ?? problems.find((p) => p.id === "ad_serving")?.id ?? problems[0]?.id ?? "";
         if (id) await get().setProblem(id);
         await get().openFromHash();
         window.addEventListener("hashchange", () => void get().openFromHash());
@@ -234,6 +260,16 @@ export const useStore = create<State>((set, get) => {
       await get().setProblem(problemId);
       set({ view: "canvas", rightTab: "problem", roadmapSelectedStepId: null, primerOpen: false, primerProblemId: null });
       syncAddress("canvas", problemId);
+    },
+
+    redesignIncident: async () => {
+      if (!localDesign(QUAKE_ID).doc) {
+        const { nodes, edges } = startingSnapshot();
+        persist(QUAKE_ID, nodes, edges);
+      }
+      await get().setProblem(QUAKE_ID);
+      set({ view: "canvas", rightTab: "problem" });
+      syncAddress("canvas", QUAKE_ID);
     },
 
     setProblem: async (id) => {
@@ -284,7 +320,7 @@ export const useStore = create<State>((set, get) => {
       commit();
       const def = BLOCK_MAP[blockId];
       const id = nextId(blockId);
-      const cfg = defaultCfg(def);
+      const cfg = { ...defaultCfg(def), ...autoIntent(blockId) };
       if (blockId === "user") {
         // start from the load the current problem describes; the player can still change it
         const t = get().problems.find((p) => p.id === get().problemId)?.traffic;
@@ -805,11 +841,15 @@ export const useStore = create<State>((set, get) => {
         }
         return;
       }
+      if (h === INCIDENT_HASH) {
+        if (get().view !== "incident") set({ view: "incident" });
+        return;
+      }
       if (h === ROADMAP_HASH) {
         if (get().view !== "roadmap") set({ view: "roadmap" });
         return;
       }
-      if ((h === DESIGN_HASH || h === "") && (get().view === "canvas" || get().view === "roadmap")) {
+      if ((h === DESIGN_HASH || h === "") && ["canvas", "roadmap", "incident"].includes(get().view)) {
         set({ view: "home" });
         return;
       }

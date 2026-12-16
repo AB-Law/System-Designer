@@ -16,6 +16,10 @@ export const REGIONS: { id: RegionId; label: string; short: string }[] = [
 export const REGION_LABELS = REGIONS.map((r) => r.label);
 export const DEFAULT_REGION = REGIONS[0].label;
 
+/** How a database feeds its copies in other regions. */
+export const ASYNC = "Asynchronous";
+export const SYNC = "Synchronous";
+
 /** Round-trip milliseconds between regions. */
 const RTT: Record<RegionId, Record<RegionId, number>> = {
   us: { us: 0, eu: 85, ap: 160 },
