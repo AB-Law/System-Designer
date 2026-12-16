@@ -1,5 +1,5 @@
 import type { BlockDef, Cfg, FieldDef, SectionDef } from "../types";
-import { PROVIDER_KINDS } from "../sim/caps";
+import { PROVIDER_KINDS, isAuto } from "../sim/caps";
 import { KEYSET_PAGING, OFFSET_PAGING, dataCost } from "../sim/data";
 import { DEFAULT_REGION, REGION_LABELS, copyRegions, isPlaceable, regionId } from "../sim/regions";
 import type { Problem } from "../types";
@@ -649,5 +649,9 @@ export function clampCfg(def: BlockDef, cfg: Cfg): Cfg {
 /** The one way the simulator and the UI read a block: clamped settings in, model out. */
 export function modelOf(blockId: string, cfg: Cfg, writeShare = 0.1, burst = 1) {
   const def = BLOCK_MAP[blockId];
-  return def.model({ ...clampCfg(def, cfg), _writeShare: writeShare, _burst: burst });
+  const clamped = clampCfg(def, cfg);
+  // The replica field's minimum is 1, so a hand-set database always runs with a replica. An auto-sized one really can run
+  // without, which is what makes "survives a zone outage" a choice. Hand-set designs keep scoring as they did.
+  if (blockId === "database" && isAuto(cfg) && typeof cfg.readReplicas === "number") clamped.readReplicas = cfg.readReplicas;
+  return def.model({ ...clamped, _writeShare: writeShare, _burst: burst });
 }

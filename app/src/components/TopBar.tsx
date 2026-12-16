@@ -1,3 +1,4 @@
+import { isIncidentProblem } from "../incident/quake";
 import { useEffect, useState } from "react";
 import { backend } from "../api";
 import { money } from "../blocks";
@@ -55,7 +56,10 @@ export function TopBar() {
   const run = useRun();
   const over = run?.budget !== undefined && run.cost > run.budget;
 
-  const groups = (["easy", "medium", "hard"] as const).map((d) => ({ d, items: problems.filter((p) => p.difficulty === d) }));
+  const groups = (["easy", "medium", "hard"] as const).map((d) => ({
+    d,
+    items: problems.filter((p) => p.difficulty === d && (!isIncidentProblem(p.id) || p.id === problemId)),
+  }));
 
   return (
     <header className={"topbar" + (workbench ? "" : " topbar-page") + (scrolled ? " scrolled" : "")}>

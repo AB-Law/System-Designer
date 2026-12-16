@@ -176,6 +176,17 @@ export function HomeScreen() {
           </section>
         )}
 
+        <section className="dh-resume dh-incident" data-rv aria-label="Incidents">
+          <div className="dh-resume-text">
+            <span className="dh-label">Incident</span>
+            <h2>The quake in US East</h2>
+            <p>The region holding your database is gone. Get orders flowing again, then design it so the next one barely matters.</p>
+          </div>
+          <button type="button" className="btn primary lg" onClick={() => setView("incident")}>
+            Play
+          </button>
+        </section>
+
         <section className="dh-problems" aria-labelledby="dh-problems-h">
           <div className="dh-bar-row">
             <h2 id="dh-problems-h">Problems</h2>

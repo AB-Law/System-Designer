@@ -765,3 +765,14 @@
     transform: none;
   }
 }
+
+/* the incident card has no thumbnail, so it is text and button only */
+.dh-resume.dh-incident {
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding-left: 28px;
+}
+@media (max-width: 760px) {
+  .dh-resume.dh-incident {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { BLOCK_MAP, money } from "../blocks";
+import { isAuto } from "../sim/sizing";
 import { analyze } from "../sim/analyze";
 import { toDesign, useStore } from "./index";
 
@@ -57,7 +58,8 @@ export function placeBlock(blockId: string, position?: { x: number; y: number })
 
   const key = replicaKey(blockId);
   const added = useStore.getState().nodes.find((n) => n.id === id);
-  if (twin && key && added && JSON.stringify(twin.data.cfg) === JSON.stringify(added.data.cfg)) {
+  // an auto-sized block already runs as many copies as its traffic needs, so there is no count to raise
+  if (twin && key && added && !isAuto(added.data.cfg) && JSON.stringify(twin.data.cfg) === JSON.stringify(added.data.cfg)) {
     const copies = Number(twin.data.cfg[key] ?? 1);
     notices.push({
       tone: "info",

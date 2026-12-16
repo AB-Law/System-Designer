@@ -1,11 +1,12 @@
 import { BLOCK_MAP, modelOf } from "../blocks";
 import type { BlockModel, Capability, Design, DesignNode, NodeResult, Problem, Scenario, ScenarioResult } from "../types";
 import { applyDataPlan, planQueries } from "./data";
-import { REGIONS, copyRegions, isPlaceable, regionId, regionLabel, regionShort, rtt, type RegionId } from "./regions";
+import { REGIONS, SYNC, copyRegions, isPlaceable, regionId, regionLabel, regionShort, rtt, type RegionId } from "./regions";
 import {
   GUARANTEE_LABEL,
   hostedCaps,
   hostsByCapability,
+  isAuto,
   isBackground,
   isOptionalHost,
   missingNeeds,
@@ -531,7 +532,9 @@ export function simulate(design: Design, problem: Problem, scenario: Scenario): 
       near = Math.min(toHome, ...copies.map((c) => rtt(from, c)));
       // the writes this call carries, as a share of the requests the caller handles (a cache thins the reads, and background jobs are not waited on)
       const writes = parent.incoming > 0 ? (edgeWrites.get(parent.node.id + ">" + kid.node.id) ?? 0) / parent.incoming : 0;
-      cross = writes >= 0.25 ? Math.max(near, toHome) : near;
+      // a synchronous copy has to confirm each write before the caller hears back
+      const confirm = kid.node.cfg.replication === SYNC && copies.length ? Math.min(...copies.map((c) => rtt(kid.region, c))) : 0;
+      cross = writes >= 0.25 ? Math.max(near, toHome + confirm) : near;
       if (writes >= 0.01 && writes < 0.25 && toHome > near + 1)
         regionNotes.add(
           `Writes (about ${Math.round(writes * 100)}% of requests) go to ${regionLabel(kid.region)}, ${Math.round(toHome - near)} ms further for users in ${regionLabel(from)}, which is not counted against the latency target.`,
@@ -823,6 +826,13 @@ export function simulate(design: Design, problem: Problem, scenario: Scenario): 
       const more = Math.round((Math.min(5, u / 0.75) - 1) * 100);
       const rc = sn.model.readCapacity;
       const wc = sn.model.writeCapacity;
+      if (isAuto(sn.node.cfg)) {
+        advice.push({
+          change: `${label(sn)} is built for less traffic than this. Raise "Built for" on it, turn on autoscale where it has it, or cut the load before it gets here.`,
+          why: `It runs at ${Math.round(u * 100)}% of capacity here. Above about 70% requests start to queue and latency climbs, and above 100% work is dropped or left waiting.`,
+        });
+        continue;
+      }
       if (rc !== undefined && wc !== undefined && sn.incoming > 0) {
         const reads = sn.incoming - sn.inW;
         const ru = reads / Math.max(1, rc * sn.capLeft);
@@ -888,7 +898,9 @@ export function simulate(design: Design, problem: Problem, scenario: Scenario): 
       });
     if (scenario.failure?.mode === "down" && failureTarget && failedInstancesBefore <= 1)
       advice.push({
-        change: `Run at least two instances of ${label(failureTarget)}.`,
+        change: isAuto(failureTarget.node.cfg)
+          ? `Set "Survives" to a zone outage on ${label(failureTarget)}.`
+          : `Run at least two instances of ${label(failureTarget)}.`,
         why: "With a single instance, losing it means losing the whole capability. With two, the survivor keeps serving at reduced capacity.",
       });
   }

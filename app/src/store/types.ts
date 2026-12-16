@@ -56,7 +56,7 @@ export interface State {
   advisorError?: string;
 
   /** home page, canvas workbench, learning roadmap, a design someone shared, or the lessons */
-  view: "home" | "canvas" | "roadmap" | "shared" | "learn";
+  view: "home" | "canvas" | "roadmap" | "shared" | "learn" | "incident";
   user: User | null;
   authOpen: boolean;
   shareOpen: boolean;
@@ -130,6 +130,8 @@ export interface State {
   runReview: () => Promise<void>;
   submit: () => Promise<void>;
   startRoadmapStep: (problemId: string) => Promise<void>;
+  /** open the incident's design on the canvas, starting from the inherited one the first time */
+  redesignIncident: () => Promise<void>;
 
   setAuthOpen: (b: boolean) => void;
   /** True once a visitor chose to skip the landing page for this visit. */
