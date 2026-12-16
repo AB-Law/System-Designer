@@ -198,7 +198,8 @@ export interface Failure {
     nodeId?: string;
     /** every block running in this region ("us", "eu" or "ap") goes down */ region?: string;
   };
-  mode: "down" | "slow";
+  /** "flush": every cache restarts and comes back empty */
+  mode: "down" | "slow" | "flush";
   factor?: number;
 }
 

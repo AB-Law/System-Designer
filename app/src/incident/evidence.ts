@@ -1,14 +1,9 @@
 // What the player can read during the quake. Some of it matters; some of it is the noise any real incident has.
-import type { Facts, State } from "./machine";
+import type { QuakeFacts, QuakeState } from "./quakeStory";
+import type { Panel, State } from "./types";
 import { STORY } from "./quake";
 
-export interface Panel {
-  id: string;
-  title: string;
-  lines: string[];
-}
-
-export function evidence(f: Facts, s: State): Panel[] {
+export function evidence(f: QuakeFacts, s: State<QuakeState>): Panel[] {
   return [
     {
       id: "alerts",
@@ -47,9 +42,9 @@ export function evidence(f: Facts, s: State): Panel[] {
       id: "europe",
       title: "Europe",
       lines: [
-        s.servers === "none"
+        s.v.servers === "none"
           ? "No application servers running"
-          : s.servers === "partial"
+          : s.v.servers === "partial"
             ? "Servers running, sized for European buyers"
             : "Servers running",
         f.autoRouting ? "Load balancer in Europe with health checks" : "DNS sends every buyer to us-east",

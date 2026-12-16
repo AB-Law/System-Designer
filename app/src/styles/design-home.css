@@ -766,13 +766,39 @@
   }
 }
 
-/* the incident card has no thumbnail, so it is text and button only */
-.dh-resume.dh-incident {
-  grid-template-columns: minmax(0, 1fr) auto;
-  padding-left: 28px;
+/* incidents: a short list, each row text and a button */
+.dh-incidents h2 {
+  margin: 0 0 4px;
 }
-@media (max-width: 760px) {
-  .dh-resume.dh-incident {
-    grid-template-columns: 1fr;
+.dh-incidents > p {
+  margin: 0 0 12px;
+}
+.dh-incidents ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.dh-incidents li {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 18px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.dh-incidents li > div {
+  flex: 1;
+  min-width: 0;
+}
+.dh-incidents li p {
+  margin: 2px 0 0;
+}
+@media (max-width: 560px) {
+  .dh-incidents li {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
   }
 }

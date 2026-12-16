@@ -1,4 +1,4 @@
-import { isIncidentProblem } from "../incident/quake";
+import { isIncidentProblem } from "../incident/list";
 import { useEffect, useState } from "react";
 import { backend } from "../api";
 import { money } from "../blocks";

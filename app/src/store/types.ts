@@ -130,6 +130,9 @@ export interface State {
   runReview: () => Promise<void>;
   submit: () => Promise<void>;
   startRoadmapStep: (problemId: string) => Promise<void>;
+  /** which incident is being played */
+  incident: string;
+  openIncident: (slug: string) => void;
   /** open the incident's design on the canvas, starting from the inherited one the first time */
   redesignIncident: () => Promise<void>;
 

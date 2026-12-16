@@ -1,5 +1,3 @@
-import { QUAKE_ID, QUAKE_PROBLEM } from "../incident/quake";
-import { startingSnapshot } from "../incident/saved";
 import { autoIntent, autosize, setsNumbers } from "../sim/sizing";
 import { create } from "zustand";
 import { applyEdgeChanges, applyNodeChanges } from "@xyflow/react";
@@ -97,20 +95,21 @@ let lastCfgEdit = { key: "", at: 0 };
 const CANVAS_HASH = /^#\/design\/problem\/([\w-]+)$/;
 export const canvasHash = (problemId: string): string => `#/design/problem/${problemId}`;
 export const ROADMAP_HASH = "#/design/roadmap";
-export const INCIDENT_HASH = "#/design/incident";
-const hashForView = (view: State["view"], problemId: string): string | null =>
+export const incidentHash = (slug: string): string => `#/design/incident/${slug}`;
+const INCIDENT_HASH = /^#\/design\/incident(?:\/(\w+))?$/;
+const hashForView = (view: State["view"], problemId: string, incident: string): string | null =>
   view === "canvas"
     ? canvasHash(problemId)
     : view === "roadmap"
       ? ROADMAP_HASH
       : view === "incident"
-        ? INCIDENT_HASH
+        ? incidentHash(incident)
         : view === "home"
           ? DESIGN_HASH
           : null;
 /** Moves the address to match the screen. Setting the hash fires hashchange, which also switches the module when we come from another one. */
-function syncAddress(view: State["view"], problemId: string): void {
-  const h = hashForView(view, problemId);
+function syncAddress(view: State["view"], problemId: string, incident = "quake"): void {
+  const h = hashForView(view, problemId, incident);
   if (h && location.hash !== h) location.hash = h;
 }
 
@@ -198,13 +197,16 @@ export const useStore = create<State>((set, get) => {
     primerOpen: false,
     primerProblemId: null,
     celebrate: null,
+    incident: "quake",
     booted: false,
 
     init: async () => {
       try {
         const problems = await loadProblems();
         validateRoadmap(problems);
-        set({ problems: [...problems, QUAKE_PROBLEM] });
+        // the incidents bring problems of their own, loaded apart from the main bundle
+        const { INCIDENTS } = await import("../incident");
+        set({ problems: [...problems, ...INCIDENTS.map((i) => i.problem)] });
         if (backend.online) {
           // cookie session (or a one-shot legacy bearer) — 401 means guest
           try {
@@ -236,7 +238,7 @@ export const useStore = create<State>((set, get) => {
       if (v === "learn") get().openLearn(get().learnLessonId ?? undefined, get().learnPageId ?? undefined);
       else {
         set({ view: v, roadmapSelectedStepId: v === "canvas" ? null : get().roadmapSelectedStepId });
-        syncAddress(v, get().problemId);
+        syncAddress(v, get().problemId, get().incident);
       }
     },
     openLearn: (lessonId, pageId, replace) => {
@@ -262,14 +264,22 @@ export const useStore = create<State>((set, get) => {
       syncAddress("canvas", problemId);
     },
 
+    openIncident: (slug) => {
+      set({ incident: slug, view: "incident" });
+      syncAddress("incident", get().problemId, slug);
+    },
+
     redesignIncident: async () => {
-      if (!localDesign(QUAKE_ID).doc) {
-        const { nodes, edges } = startingSnapshot();
-        persist(QUAKE_ID, nodes, edges);
+      const [{ incidentBySlug }, { startingSnapshot }] = await Promise.all([import("../incident"), import("../incident/saved")]);
+      const incident = incidentBySlug(get().incident);
+      const id = incident.problem.id;
+      if (!localDesign(id).doc) {
+        const { nodes, edges } = startingSnapshot(incident.startingDesign());
+        persist(id, nodes, edges);
       }
-      await get().setProblem(QUAKE_ID);
+      await get().setProblem(id);
       set({ view: "canvas", rightTab: "problem" });
-      syncAddress("canvas", QUAKE_ID);
+      syncAddress("canvas", id);
     },
 
     setProblem: async (id) => {
@@ -841,8 +851,10 @@ export const useStore = create<State>((set, get) => {
         }
         return;
       }
-      if (h === INCIDENT_HASH) {
-        if (get().view !== "incident") set({ view: "incident" });
+      const onIncident = INCIDENT_HASH.exec(h);
+      if (onIncident) {
+        const incident = onIncident[1] ?? "quake";
+        if (get().view !== "incident" || get().incident !== incident) set({ view: "incident", incident });
         return;
       }
       if (h === ROADMAP_HASH) {

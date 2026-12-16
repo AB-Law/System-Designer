@@ -1,6 +1,5 @@
 import { ASYNC, REGIONS, REGION_LABELS, SYNC, copyRegions, regionId, regionLabel, rtt } from "../../sim/regions";
 import { useProblem, useStore } from "../../store";
-import { AUTOMATIC, CONTINUOUS, MANUAL, NIGHTLY, isIncidentProblem } from "../../incident/quake";
 
 /** Where a block runs, and (for a database) which other regions hold a copy that serves reads. Only shown when the problem has users in several regions. */
 export function RegionEditor({ nodeId }: { nodeId: string }) {
@@ -57,24 +56,6 @@ export function RegionEditor({ nodeId }: { nodeId: string }) {
                   ? "A write is confirmed only once the copy has it: nothing is lost with the region, and every write waits for the round trip."
                   : "Writes are confirmed straight away and copied a few seconds later: fast, but the newest writes are lost with the region."}
               </small>
-            </div>
-          )}
-          {isIncidentProblem(problem.id) && (
-            <div className="col">
-              {copies.length > 0 && (
-                <>
-                  <label htmlFor="rg-failover">If the primary is lost, promote a copy</label>
-                  <select id="rg-failover" value={cfg.failover ?? MANUAL} onChange={(e) => setCfg(nodeId, "failover", e.target.value)}>
-                    <option value={MANUAL}>By hand</option>
-                    <option value={AUTOMATIC}>Automatically</option>
-                  </select>
-                </>
-              )}
-              <label htmlFor="rg-backups">Backups</label>
-              <select id="rg-backups" value={cfg.backups ?? NIGHTLY} onChange={(e) => setCfg(nodeId, "backups", e.target.value)}>
-                <option>{NIGHTLY}</option>
-                <option>{CONTINUOUS}</option>
-              </select>
             </div>
           )}
           <small className="muted">A copy serves reads in its region and is another node to pay for. </small>

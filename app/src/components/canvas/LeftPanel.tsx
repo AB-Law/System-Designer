@@ -8,6 +8,7 @@ import { useProblem } from "../../store";
 import { HOST_BLOCKS, capIdsOf, workFactor } from "../../sim/caps";
 import { DataModelEditor } from "./DataModelEditor";
 import { RegionEditor } from "./RegionEditor";
+import { IncidentSettings } from "./IncidentSettings";
 import { WhyPanel } from "./WhyPanel";
 import { useStore } from "../../store";
 import { useMode } from "../../store/mode";
@@ -268,6 +269,7 @@ function Settings({ nodeId }: { nodeId: string }) {
             </Section>
           ),
         )}
+        <IncidentSettings nodeId={nodeId} />
         <div className="cost-line">
           <span>Estimated cost of this block</span>
           <b>

@@ -20,6 +20,8 @@ import {
 
 /** Network time added by each synchronous call between two blocks, in ms. */
 export const HOP_MS = 2;
+/** share of reads an emptied cache still passes on when requests for the same item are coalesced */
+const COLD_COALESCED = 0.4;
 
 interface SimNode {
   node: DesignNode;
@@ -211,6 +213,15 @@ export function simulate(design: Design, problem: Problem, scenario: Scenario): 
       gone.length
         ? `${regionLabel(R)} went down: ${gone.join(", ")} stopped.`
         : `${regionLabel(R)} went down, but nothing in your design runs there.`,
+    );
+  } else if (scenario.failure?.mode === "flush") {
+    const caches = all.filter((n) => n.node.blockId === "cache");
+    // with coalescing, one request per missing item goes to the store and the rest wait for its answer
+    for (const n of caches) n.model.passThrough = n.node.cfg.requestCoalescing ? COLD_COALESCED : 1;
+    notes.push(
+      caches.length
+        ? `${caches.map(label).join(" and ")} restarted empty, so reads reach the store behind until it fills again.`
+        : "There is no cache to empty.",
     );
   } else if (scenario.failure) {
     failureTarget = pickFailureTarget(all, scenario.failure);
@@ -534,8 +545,10 @@ export function simulate(design: Design, problem: Problem, scenario: Scenario): 
       const writes = parent.incoming > 0 ? (edgeWrites.get(parent.node.id + ">" + kid.node.id) ?? 0) / parent.incoming : 0;
       // a synchronous copy has to confirm each write before the caller hears back
       const confirm = kid.node.cfg.replication === SYNC && copies.length ? Math.min(...copies.map((c) => rtt(kid.region, c))) : 0;
-      cross = writes >= 0.25 ? Math.max(near, toHome + confirm) : near;
-      if (writes >= 0.01 && writes < 0.25 && toHome > near + 1)
+      // waiting for that confirmation slows every write, so it counts even when writes are few (the p99 includes them)
+      const counted = writes >= 0.25 || (confirm > 0 && writes >= 0.01);
+      cross = counted ? Math.max(near, toHome + confirm) : near;
+      if (writes >= 0.01 && !counted && toHome > near + 1)
         regionNotes.add(
           `Writes (about ${Math.round(writes * 100)}% of requests) go to ${regionLabel(kid.region)}, ${Math.round(toHome - near)} ms further for users in ${regionLabel(from)}, which is not counted against the latency target.`,
         );
